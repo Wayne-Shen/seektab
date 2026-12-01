@@ -4,6 +4,8 @@ import {
   AI_MODELS,
   AI_TOKEN_CHOICES,
   CACHE_TTL,
+  CONTAINER_SERVICES,
+  type ContainerUrls,
   DEFAULT_LINKS,
   DEFAULT_SETTINGS,
   MAX_CACHE,
@@ -64,7 +66,13 @@ export function normalizeState(raw: Partial<LocalState>): LocalState {
     searchHistory: input?.searchHistory !== false,
     openNewTab: typeof input?.openNewTab === 'boolean' ? input.openNewTab : true,
   };
+  const containers: ContainerUrls = {};
+  for (const service of CONTAINER_SERVICES) {
+    const address = safeUrl(raw.containers?.[service]);
+    if (address) containers[service] = address;
+  }
   return {
+    containers,
     settings,
     apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : '',
     links: Array.isArray(raw.links)
