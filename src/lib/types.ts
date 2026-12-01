@@ -63,7 +63,20 @@ export interface CacheEntry {
   at: number;
   results: SearchResult[];
 }
+export const CONTAINER_SERVICES = [
+  'Sonarr',
+  'Radarr',
+  'Lidarr',
+  'Bazarr',
+  'Prowlarr',
+  'Readarr',
+  'Whisparr',
+  'Tdarr',
+] as const;
+export type ContainerService = (typeof CONTAINER_SERVICES)[number];
+export type ContainerUrls = Partial<Record<ContainerService, string>>;
 export interface LocalState {
+  containers: ContainerUrls;
   settings: Settings;
   apiKey: string;
   links: QuickLink[];

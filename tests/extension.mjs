@@ -195,6 +195,55 @@ try {
   await page.screenshot({ path: path.join(artifacts, 'home-light.png') });
   record('Unpacked MV3 loads with local assets and first-run onboarding');
 
+  const overview = page.getByRole('region', { name: '*arr 服务' });
+  await expect(overview.getByRole('button')).toHaveCount(8);
+  await overview.getByRole('button', { name: '配置 Sonarr' }).click();
+  const urlInput = page.getByLabel('容器网址');
+  await urlInput.fill('https://user:pass@media.seektab.test');
+  await page.getByRole('button', { name: '保存地址' }).click();
+  await expect(page.getByRole('alert')).toContainText('有效');
+  await urlInput.fill('https://media.seektab.test/series');
+  await page.getByRole('button', { name: '保存地址' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  const panel = page.getByRole('region', { name: '容器', exact: true });
+  const containerLink = panel.getByRole('link', { name: /Sonarr/ });
+  await expect(containerLink).toHaveAttribute('href', 'https://media.seektab.test/series');
+  const launched = context.waitForEvent('page');
+  await containerLink.click();
+  const mediaTab = await launched;
+  await expect(mediaTab).toHaveURL('https://media.seektab.test/series');
+  await mediaTab.close();
+  await panel.getByRole('button', { name: '编辑 Sonarr' }).click();
+  await page.getByRole('button', { name: '移除地址' }).click();
+  await expect(containerLink).toHaveCount(0);
+  record('Container addresses validate, persist, launch and can be removed');
+
+  // Capture the browser navigation at the extension boundary. No Google page is loaded.
+  await page.evaluate(() => {
+    window.googleNavigations = [];
+    chrome.tabs.create = async ({ url }) => {
+      window.googleNavigations.push(url);
+    };
+  });
+  const googleQuery = 'space & 星+?';
+  const googleUrl = new URL('https://www.google.com/search');
+  googleUrl.searchParams.set('q', googleQuery);
+  const picker = page.getByRole('combobox', { name: '搜索范围' });
+  await promptOf(page).fill(googleQuery);
+  await expect(page.getByRole('option', { name: /用 Google 搜索/ })).toBeVisible();
+  await picker.selectOption('google');
+  await expect(page.locator('#palette [role=option]')).toHaveCount(1);
+  expect(foreignRequests).toEqual([]);
+  expect(await page.evaluate(() => window.googleNavigations)).toEqual([]);
+  await promptOf(page).press('Enter');
+  await expect.poll(() => page.evaluate(() => window.googleNavigations)).toEqual([googleUrl.href]);
+  expect(calls).toHaveLength(0);
+  expect(aiCalls).toHaveLength(0);
+  await page.reload();
+  await expect(picker).toHaveValue('all');
+  record('Google opens the encoded query only on submit with no key or DeepSeek request');
+
   // Check Chrome's actual new-tab override in this isolated profile.
   const newtab = await context.newPage();
   await newtab.goto('chrome://newtab');
@@ -267,10 +316,7 @@ try {
   await promptOf(page).fill('Omega');
   await expect(page.getByRole('option', { name: /Omega Workspace/ }).first()).toBeVisible();
   await promptOf(page).press('Tab');
-  await expect(page.getByRole('button', { name: '标签页', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('combobox', { name: '搜索范围' })).toHaveValue('tabs');
   await expect(page.getByRole('option', { name: /搜索网页/ })).toHaveCount(0);
   await page.screenshot({ path: path.join(artifacts, 'command-palette.png') });
   await promptOf(page).press('Enter');
@@ -282,7 +328,7 @@ try {
   await page.bringToFront();
   await promptOf(page).fill('');
   await promptOf(page).fill('nothing-matches-xyz');
-  await page.getByRole('button', { name: '标签页', exact: true }).click();
+  await page.getByRole('combobox', { name: '搜索范围' }).selectOption('tabs');
   await expect(page.getByText(/在标签页中没有结果/)).toBeVisible();
   await page.getByRole('button', { name: '搜索全部' }).click();
   await promptOf(page).fill('');
@@ -530,7 +576,7 @@ try {
   await promptOf(page).fill('ai-palette');
   await expect(page.getByRole('option', { name: /向 AI 提问「ai-palette」/ })).toBeVisible();
   expect(aiCalls).toHaveLength(1);
-  await page.getByRole('button', { name: 'AI', exact: true }).click();
+  await page.getByRole('combobox', { name: '搜索范围' }).selectOption('ai');
   await promptOf(page).press('Enter');
   await expect.poll(() => aiCalls.length).toBe(2);
   await expect(page.getByRole('region', { name: 'AI 回答' })).toContainText('Answer one');

@@ -7,7 +7,7 @@
 [![CI](https://github.com/Wayne-Shen/seektab/actions/workflows/ci.yml/badge.svg)](https://github.com/Wayne-Shen/seektab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-SeekTab replaces Chrome's New Tab page with a keyboard-first "command" interface: a prompt-style search bar, search scopes, a clock and quick links on the right, and structured web results. Requests go directly from the extension to DeepSeek. There is no application backend or account system.
+SeekTab replaces Chrome's New Tab page with a keyboard-first workspace for search and self-hosted media services. The overview includes a search dropdown, clock, service cards and a container launcher. DeepSeek requests go directly to the provider. There is no application backend or account system.
 
 [Download the extension](https://github.com/Wayne-Shen/seektab/releases/latest) · [Report an issue](https://github.com/Wayne-Shen/seektab/issues) · [Contribute](CONTRIBUTING.md)
 
@@ -25,13 +25,14 @@ SeekTab replaces Chrome's New Tab page with a keyboard-first "command" interface
 ## Features
 
 - **Command-style New Tab** (Manifest V3) with light, dark and system themes, four accent colours, and a 12/24-hour clock.
-- **Search scopes:** All, Tabs, Bookmarks, History, Web and AI. Type to see matching rows; `↑`/`↓` move, `Enter` opens, `Tab` cycles the scope, `Esc` clears.
+- **Search scopes:** All, Tabs, Bookmarks, History, DeepSeek Search, Google Search and AI. Type to see matching rows; `↑`/`↓` move, `Enter` opens, `Tab` cycles the scope, `Esc` clears.
 - **Local search:** open tabs (with switch-to-tab), bookmarks and Chrome browsing history are matched on this device as you type. Each source can be turned off in Settings.
 - **Web results:** titles, snippets, source names/domains and publication dates when available, sortable by **relevance or date**.
 - **Optional AI answers:** only when you ask. A streamed answer based on the search results, with numbered citations that link to real results.
 - **Reset button** to clear the current query, results and AI answer in one click.
+- **Container launcher:** Select Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Readarr, Whisparr or Tdarr in the overview and save the HTTP(S) address of your instance. Open, edit or remove saved addresses in the Containers panel. Addresses stay on this device.
 - **Quick links** with site icons (from Chrome's local favicon cache) and `⌥1`–`⌥9` shortcuts; up to eight, editable in Settings.
-- **Chinese / English** and **light / dark** quick switches in the right-hand rail.
+- **Chinese / English** and **light / dark** quick switches in the top toolbar.
 - **Bring your own key:** masked key input, connection test, local saving and key removal.
 - **Local history and cache:** up to 50 unique successful searches and up to 20 cached query/count results with a fixed 15-minute lifetime; both can be disabled and cleared.
 - **Usage and balance report** and local AI usage counts, refreshed only on demand.
@@ -39,14 +40,14 @@ SeekTab replaces Chrome's New Tab page with a keyboard-first "command" interface
 
 ## Install
 
-Requires **Chrome 120 or later** and a DeepSeek API key with access to the Search API. The documented local browser checks used Chrome for Testing 147; older supported versions have not all been tested individually.
+Requires **Chrome 120 or later**. DeepSeek Search and AI answers require your own DeepSeek API key. Local search, Google Search and the container launcher work without one. The documented local browser checks used Chrome for Testing 147; older supported versions have not all been tested individually.
 
 1. Open [Releases](https://github.com/Wayne-Shen/seektab/releases/latest) and download `SeekTab-1.4.0-unpacked.zip`.
 2. Extract the ZIP and keep the `SeekTab-unpacked` folder in a permanent location.
 3. Open `chrome://extensions` in Chrome and enable **Developer mode**.
 4. Choose **Load unpacked** and select the folder containing `manifest.json`.
 5. Open a new tab and keep SeekTab if Chrome asks whether to accept the New Tab change.
-6. Open Settings (the sliders icon in the right-hand rail), enter your key, choose **Test connection**, then **Save settings**.
+6. To enable DeepSeek, open Settings (the sliders icon in the top toolbar), enter your key, choose **Test connection**, then **Save settings**.
 
 You do not need Node.js to install the prebuilt extension. No API key is included. This is an unpacked extension, not a Chrome Web Store listing.
 
@@ -61,7 +62,8 @@ Release ZIPs are built and tested by GitHub Actions and include SHA-256 checksum
 ## Using SeekTab
 
 - Chrome normally focuses the address bar when a new tab opens. Click the search box first. Once the page has focus, `/` or `⌘K` / `Ctrl+K` focuses search.
-- **All** shows a "Search the web" row, an "Ask AI" row and matches from the enabled local sources. **Tabs / Bookmarks / History** show only that source, **Web** runs the DeepSeek search, and **AI** asks for an AI answer.
+- **All** shows DeepSeek Search, Google Search, an optional "Ask AI" row and matches from the enabled local sources. **Tabs / Bookmarks / History** show only that source, **DeepSeek Search** shows structured results, and **AI** asks for an AI answer.
+- Choose **Google Search** and press `Enter`, or select the Google row under **All**, to open Google’s results page. Only the submitted query goes to Google. The new-tab preference also applies to Google and container links.
 - Press `Enter` on a tab row to switch to that tab; on a bookmark or history row to open it. Rows from your earlier SeekTab searches appear under History as "Search again".
 - Use the **Reset** button next to the search bar to clear the current search.
 - On results, **By relevance / By date** re-sorts without a new request. Relevance follows DeepSeek's score and ranking; date puts the newest first and undated results last. The choice is remembered.
@@ -94,7 +96,7 @@ AI answers are optional and happen only when you ask: choose the **AI** scope (o
 
 ## Local API usage and balance
 
-Open **API usage and balance** in the right-hand rail. Click Refresh to query the official balance endpoint and update a locally saved report snapshot; opening the report does not make a request. The report displays the snapshot cutoff and balance retrieval time, the tracking start, totals, up to 30 daily rows and, when present, local AI request and token counts (without question text). It counts completed Search requests made by this extension on this device, including connection tests, across API keys; cached searches and other applications are excluded. Daily aggregates are retained for up to 366 dates and do not contain queries or keys. Records begin when each feature was introduced, can be incomplete if storage is unavailable or a tab closes, and are not an authoritative provider bill. The official dashboard provides account-wide usage. Refreshing the balance uses the saved key and the existing DeepSeek host permission.
+Open **API usage and balance** in the top toolbar. Click Refresh to query the official balance endpoint and update a locally saved report snapshot; opening the report does not make a request. The report displays the snapshot cutoff and balance retrieval time, the tracking start, totals, up to 30 daily rows and, when present, local AI request and token counts (without question text). It counts completed Search requests made by this extension on this device, including connection tests, across API keys; cached searches and other applications are excluded. Daily aggregates are retained for up to 366 dates and do not contain queries or keys. Records begin when each feature was introduced, can be incomplete if storage is unavailable or a tab closes, and are not an authoritative provider bill. The official dashboard provides account-wide usage. Refreshing the balance uses the saved key and the existing DeepSeek host permission.
 
 ## How search works
 
@@ -114,18 +116,18 @@ Web results come from the response's `results` array. Missing publication dates 
 
 ## Privacy and permissions
 
-| Permission                   | Purpose                                                                |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `storage`                    | Store the key, settings, shortcuts, history, and cache on this device. |
-| `tabs`                       | Match open tab titles/URLs locally and switch to a chosen tab.         |
-| `bookmarks`                  | Match bookmarks locally while you type.                                |
-| `history`                    | Match Chrome browsing history locally while you type.                  |
-| `favicon`                    | Show shortcut icons from Chrome's local favicon cache (no network).    |
-| `https://api.deepseek.com/*` | Send search and AI requests directly to the provider.                  |
+| Permission                   | Purpose                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `storage`                    | Store the key, settings, shortcuts, container addresses, history, and cache on this device. |
+| `tabs`                       | Match open tab titles/URLs locally and switch to a chosen tab.                              |
+| `bookmarks`                  | Match bookmarks locally while you type.                                                     |
+| `history`                    | Match Chrome browsing history locally while you type.                                       |
+| `favicon`                    | Show shortcut icons from Chrome's local favicon cache (no network).                         |
+| `https://api.deepseek.com/*` | Send search and AI requests directly to the provider.                                       |
 
 There are no content scripts, background workers, analytics, remote fonts, remote favicon requests, or general website access. Tabs, bookmarks and browsing history are matched only on this device while you type (each source can be turned off in Settings); they are never uploaded or copied into SeekTab storage, and your query goes to DeepSeek only when you choose a web or AI row. Extension code and UI resources are bundled locally. Results are rendered as escaped text, and links are limited to HTTP/HTTPS URLs without embedded credentials.
 
-Submitted queries, AI prompts (your question plus the result summaries) and the API key are sent to DeepSeek over HTTPS; the key is carried in the Authorization header. DeepSeek processes those requests under its own service policies. Opening a result or shortcut visits that website normally.
+DeepSeek search queries, AI prompts (your question plus the result summaries) and the API key are sent to DeepSeek over HTTPS; the key is carried in the Authorization header. DeepSeek processes those requests under its own service policies. Opening a result or shortcut visits that website normally.
 
 - Data uses `chrome.storage.local`, not Chrome Sync. Non-sensitive theme, accent and language preferences are also kept in `localStorage` to reduce startup flashing.
 - **The saved API key is not encrypted.** Someone with access to your machine or browser profile may be able to read it. Avoid saving keys on untrusted shared devices.

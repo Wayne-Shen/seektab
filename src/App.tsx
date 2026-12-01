@@ -1,13 +1,12 @@
 import {
   useEffect,
-  useId,
   useRef,
   useState,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from 'react';
 import {
+  ChevronDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -61,9 +60,12 @@ import {
   AI_TOKEN_CHOICES,
   type LocalState,
   type QuickLink,
+  type ContainerService,
   type SearchResult,
   type Settings,
 } from './lib/types';
+import { ContainerEditor, ContainerOverview, ContainerPanel } from './Containers';
+import { Modal } from './Modal';
 import { version } from '../public/manifest.json';
 import {
   activateTab,
@@ -85,54 +87,6 @@ function Mark({ small = false }: { small?: boolean }) {
       />
       <path d="M12 37 29 20" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
-  );
-}
-function Modal({
-  title,
-  subtitle,
-  children,
-  onClose,
-  wide = false,
-}: {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-  onClose: () => void;
-  wide?: boolean;
-}) {
-  const titleId = useId();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className={`modal ${wide ? 'wide' : ''}`}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      aria-labelledby={titleId}
-    >
-      <div className="modal-inner">
-        <header className="modal-header">
-          <div>
-            <h2 id={titleId}>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
-          <button className="icon-button" onClick={onClose} aria-label={t('关闭弹窗')}>
-            <X size={20} />
-          </button>
-        </header>
-        {children}
-      </div>
-    </dialog>
   );
 }
 function Toggle({
@@ -1033,7 +987,7 @@ function HistoryModal({
   );
 }
 
-type Scope = 'all' | 'web' | 'ai' | SourceId;
+type Scope = 'all' | 'web' | 'google' | 'ai' | SourceId;
 interface AiView {
   status: 'running' | 'done' | 'error';
   question: string;
@@ -1062,7 +1016,8 @@ const scopeLabel = (id: Scope) =>
     tabs: t('标签页'),
     bookmarks: t('书签'),
     history: t('历史'),
-    web: t('网页'),
+    web: 'DeepSeek Search',
+    google: 'Google Search',
     ai: 'AI',
   })[id];
 const sourceHint = (id: SourceId) => (id === 'tabs' ? t('切换到标签页') : t('打开'));
@@ -1233,7 +1188,7 @@ export default function App() {
   }, [state?.settings.theme, state?.settings.accent, state?.settings.locale, dark]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (modal) return;
+      if (document.querySelector('dialog[open]')) return;
       const target = e.target as HTMLElement;
       const typing = /INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable;
       if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
@@ -1244,7 +1199,7 @@ export default function App() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [modal]);
+  }, []);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(''), 4500);
@@ -1258,6 +1213,8 @@ export default function App() {
   const [scope, setScope] = useState<Scope>('all');
   const [active, setActive] = useState(0);
   const [found, setFound] = useState(NO_ITEMS);
+  const [editingContainer, setEditingContainer] = useState<ContainerService | null>(null);
+  const [choosingScope, setChoosingScope] = useState(false);
   const [addingLink, setAddingLink] = useState(false);
   const [ai, setAi] = useState<AiView | null>(null);
   const [aiNotice, setAiNotice] = useState<{ q: string; results: SearchResult[] } | null>(null);
@@ -1267,12 +1224,14 @@ export default function App() {
   const sources = state ? enabledSources(state.settings) : [];
   const sourceKey = sources.join();
   const aiOn = !!state?.settings.aiEnabled;
-  const scopeNow: Scope =
-    scope === 'all' || scope === 'web' || (scope === 'ai' ? aiOn : sources.includes(scope))
-      ? scope
-      : 'all';
-  const scopes: Scope[] = ['all', ...sources, 'web', ...(aiOn ? (['ai'] as const) : [])];
-  const paletteOpen = !!trimmed && trimmed !== searchedQuery;
+  const scopes: Scope[] = ['all', ...sources, 'web', 'google', ...(aiOn ? (['ai'] as const) : [])];
+  const scopeNow = scopes.includes(scope) ? scope : 'all';
+  const paletteOpen = !!trimmed && (trimmed !== searchedQuery || choosingScope);
+  function chooseScope(next: Scope) {
+    setScope(next);
+    setChoosingScope(true);
+    searchInput.current?.focus();
+  }
   useEffect(() => {
     if (!trimmed || !globalThis.chrome?.tabs) {
       setFound(NO_ITEMS);
@@ -1344,6 +1303,7 @@ export default function App() {
     abortRef.current = controller;
     setQuery(q);
     setSearchedQuery(q);
+    setChoosingScope(false);
     setResponse(null);
     setError(null);
     setBusy(true);
@@ -1376,6 +1336,7 @@ export default function App() {
     requestId.current++;
     setBusy(false);
     setSearchedQuery('');
+    setChoosingScope(false);
     setQuery('');
     setResponse(null);
     setError(null);
@@ -1413,6 +1374,11 @@ export default function App() {
     e.preventDefault();
     openUrl(url);
   }
+  function searchGoogle() {
+    const url = new URL('https://www.google.com/search');
+    url.searchParams.set('q', trimmed);
+    openUrl(url.href);
+  }
   const groups: PaletteGroup[] = [];
   if (paletteOpen) {
     if (scopeNow === 'all' || scopeNow === 'web')
@@ -1426,6 +1392,20 @@ export default function App() {
             url: 'DeepSeek Search',
             hint: t('搜索'),
             run: () => void search(trimmed),
+          },
+        ],
+      });
+    if (scopeNow === 'all' || scopeNow === 'google')
+      groups.push({
+        id: 'google',
+        label: 'Google Search',
+        rows: [
+          {
+            key: 'google',
+            title: t('用 Google 搜索「{query}」', { query: trimmed }),
+            url: 'google.com',
+            hint: t('打开'),
+            run: searchGoogle,
           },
         ],
       });
@@ -1471,7 +1451,7 @@ export default function App() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
-      if (!e.altKey || !digit || modal || !state) return;
+      if (!e.altKey || !digit || !state || document.querySelector('dialog[open]')) return;
       const link = state.links[Number(digit) - 1];
       if (!link) return;
       e.preventDefault();
@@ -1487,7 +1467,7 @@ export default function App() {
     }
     if (e.key === 'Tab' && !e.shiftKey && trimmed) {
       e.preventDefault();
-      setScope(scopes[(scopes.indexOf(scopeNow) + 1) % scopes.length]);
+      chooseScope(scopes[(scopes.indexOf(scopeNow) + 1) % scopes.length]);
       return;
     }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && flat.length) {
@@ -1527,22 +1507,91 @@ export default function App() {
   let rowIndex = 0;
   return (
     <div className={`app command ${searching ? 'has-results' : ''}`}>
-      <main className="command-main">
+      <header className="workspace-header">
         <button className="brand" onClick={home} aria-label={t('SeekTab 首页')}>
-          seektab
+          <Mark small />
+          SeekTab
         </button>
+        <nav className="top-actions" aria-label={t('页面工具')}>
+          <button
+            className="icon-button"
+            aria-label={dark ? t('切换到浅色模式') : t('切换到深色模式')}
+            title={dark ? t('切换到浅色模式') : t('切换到深色模式')}
+            onClick={() =>
+              void setPreference({ theme: dark ? 'light' : 'dark' }).catch(() =>
+                setToast(t('保存失败，请重试。')),
+              )
+            }
+          >
+            {dark ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
+          <button
+            className="icon-button"
+            aria-label={t('切换语言')}
+            title="中文 / English"
+            onClick={() =>
+              void setPreference({ locale: state.settings.locale === 'en' ? 'zh' : 'en' }).catch(
+                () => setToast(t('保存失败，请重试。')),
+              )
+            }
+          >
+            <Languages size={19} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={t('API 用量与余额')}
+            title={t('API 用量与余额')}
+            onClick={() => setModal('billing')}
+          >
+            <BarChart3 size={19} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={t('搜索历史')}
+            title={t('搜索历史')}
+            onClick={() => setModal('history')}
+          >
+            <History size={19} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={t('打开设置')}
+            title={t('设置')}
+            onClick={() => setModal('settings')}
+          >
+            <Settings2 size={19} />
+          </button>
+        </nav>
+      </header>
+      <main className="command-main">
+        <div className="workspace-heading">
+          <h1>{searching ? t('搜索') : t('概览')}</h1>
+          <div>
+            <div className="clock">
+              <time dateTime={clock.toISOString()}>{clockText}</time>
+              {meridiem && <span>{meridiem.toLowerCase()}</span>}
+            </div>
+            <div className="date">
+              {clock.toLocaleDateString(dateLocale(), {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </div>
+          </div>
+        </div>
         <form
           className="prompt"
           onSubmit={(e) => {
             e.preventDefault();
             if (!trimmed) return;
             if (paletteOpen) flat[cur]?.run();
-            else void search(query);
+            else if (scopeNow === 'google') searchGoogle();
+            else void search(query, false, scopeNow === 'ai');
           }}
         >
-          <span className="prompt-glyph" aria-hidden="true">
-            &gt;
-          </span>
+          <Search className="prompt-glyph" aria-hidden="true" size={20} />
+
           <input
             ref={searchInput}
             role="combobox"
@@ -1583,22 +1632,21 @@ export default function App() {
               <span>{t('重置')}</span>
             </button>
           )}
-        </form>
-        <div className="scopes" role="group" aria-label={t('搜索范围')}>
-          {scopes.map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={id === scopeNow}
-              onClick={() => {
-                setScope(id);
-                searchInput.current?.focus();
-              }}
+          <label className="scope-picker">
+            <select
+              aria-label={t('搜索范围')}
+              value={scopeNow}
+              onChange={(e) => chooseScope(e.target.value as Scope)}
             >
-              {scopeLabel(id)}
-            </button>
-          ))}
-        </div>
+              {scopes.map((id) => (
+                <option key={id} value={id}>
+                  {scopeLabel(id)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={14} aria-hidden="true" />
+          </label>
+        </form>
         {!state.apiKey && (
           <button className="setup-prompt" onClick={() => setModal('settings')}>
             {t('添加 API Key')}
@@ -1649,10 +1697,10 @@ export default function App() {
               })}
             </p>
             <div>
-              <button className="button primary" type="button" onClick={() => setScope('web')}>
+              <button className="button primary" type="button" onClick={() => chooseScope('web')}>
                 {t('搜索网页')}
               </button>
-              <button className="button secondary" type="button" onClick={() => setScope('all')}>
+              <button className="button secondary" type="button" onClick={() => chooseScope('all')}>
                 {t('搜索全部')}
               </button>
             </div>
@@ -1666,14 +1714,17 @@ export default function App() {
             <span>{t('esc 清除')}</span>
           </div>
         )}
+        {!searching && !paletteOpen && (
+          <ContainerOverview urls={state.containers} onEdit={setEditingContainer} />
+        )}
         {resultsVisible && (
           <div className="results-layout">
             <section className="results-column" aria-label={t('搜索结果')} aria-busy={busy}>
               <div className="results-heading">
-                <h1>
+                <h2>
                   <Globe2 size={16} />
                   {t('网页结果')}
-                </h1>
+                </h2>
                 <span aria-live="polite">
                   {busy
                     ? t('搜索中…')
@@ -1879,73 +1930,15 @@ export default function App() {
           </div>
         )}
       </main>
-      <aside className="rail" aria-label={t('工具栏')}>
-        <div className="rail-head">
-          <div>
-            <div className="clock">
-              <time dateTime={clock.toISOString()}>{clockText}</time>
-              {meridiem && <span>{meridiem.toLowerCase()}</span>}
-            </div>
-            <div className="date">
-              {clock.toLocaleDateString(dateLocale(), {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </div>
-          </div>
-          <nav className="top-actions" aria-label={t('页面工具')}>
-            <button
-              className="icon-button"
-              aria-label={dark ? t('切换到浅色模式') : t('切换到深色模式')}
-              title={dark ? t('切换到浅色模式') : t('切换到深色模式')}
-              onClick={() =>
-                void setPreference({ theme: dark ? 'light' : 'dark' }).catch(() =>
-                  setToast(t('保存失败，请重试。')),
-                )
-              }
-            >
-              {dark ? <Sun size={19} /> : <Moon size={19} />}
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t('切换语言')}
-              title="中文 / English"
-              onClick={() =>
-                void setPreference({ locale: state.settings.locale === 'en' ? 'zh' : 'en' }).catch(
-                  () => setToast(t('保存失败，请重试。')),
-                )
-              }
-            >
-              <Languages size={19} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t('API 用量与余额')}
-              title={t('API 用量与余额')}
-              onClick={() => setModal('billing')}
-            >
-              <BarChart3 size={19} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t('搜索历史')}
-              title={t('搜索历史')}
-              onClick={() => setModal('history')}
-            >
-              <History size={19} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t('打开设置')}
-              title={t('设置')}
-              onClick={() => setModal('settings')}
-            >
-              <Settings2 size={19} />
-            </button>
-          </nav>
-        </div>
+      <aside className="rail" aria-label={t('工作区工具')}>
+        <ContainerPanel
+          urls={state.containers}
+          onEdit={setEditingContainer}
+          target={linkProps.target}
+          onOpen={onLinkClick}
+        />
         <nav className="rail-links" aria-label={t('快捷链接')}>
+          <h2>{t('快捷链接')}</h2>
           {state.links.map((link, at) => (
             <a
               key={link.id}
@@ -1965,6 +1958,13 @@ export default function App() {
           )}
         </nav>
       </aside>
+      {editingContainer && (
+        <ContainerEditor
+          initial={editingContainer}
+          urls={state.containers}
+          onClose={() => setEditingContainer(null)}
+        />
+      )}
       {aiNotice && (
         <Modal title={t('使用 AI 回答')} onClose={() => setAiNotice(null)}>
           <p className="field-help">
