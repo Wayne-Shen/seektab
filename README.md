@@ -42,7 +42,7 @@ SeekTab replaces Chrome's New Tab page with a keyboard-first workspace for searc
 
 Requires **Chrome 120 or later**. DeepSeek Search and AI answers require your own DeepSeek API key. Local search, Google Search and the container launcher work without one. The documented local browser checks used Chrome for Testing 147; older supported versions have not all been tested individually.
 
-1. Open [Releases](https://github.com/Wayne-Shen/seektab/releases/latest) and download `SeekTab-1.4.0-unpacked.zip`.
+1. Open [Releases](https://github.com/Wayne-Shen/seektab/releases/latest) and download `SeekTab-1.5.0-unpacked.zip`.
 2. Extract the ZIP and keep the `SeekTab-unpacked` folder in a permanent location.
 3. Open `chrome://extensions` in Chrome and enable **Developer mode**.
 4. Choose **Load unpacked** and select the folder containing `manifest.json`.
