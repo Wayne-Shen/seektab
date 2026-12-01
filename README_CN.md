@@ -35,7 +35,7 @@
 
 ## 安装（无需编译）
 
-1. 从 [Releases](https://github.com/Wayne-Shen/seektab/releases/latest) 下载并解压 `SeekTab-1.4.0-unpacked.zip`，将 `SeekTab-unpacked` 文件夹放到一个长期保留的位置。
+1. 从 [Releases](https://github.com/Wayne-Shen/seektab/releases/latest) 下载并解压 `SeekTab-1.5.0-unpacked.zip`，将 `SeekTab-unpacked` 文件夹放到一个长期保留的位置。
 2. 在 Chrome 地址栏输入 `chrome://extensions`，开启右上角的 **开发者模式**。
 3. 点击 **加载已解压的扩展程序**，选择包含 `manifest.json` 的 **SeekTab-unpacked 文件夹**。不要选择 ZIP，也不要选择它的上一级文件夹。
 4. 新建标签页。如果 Chrome 询问是否保留更改，选择保留 SeekTab。
